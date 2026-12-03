@@ -6,6 +6,7 @@ import type { ShipStackParamList } from "../../navigation/types";
 import { ScreenContainer } from "../../ui/ScreenContainer";
 import { AppHeader } from "../../ui/AppHeader";
 import { TextField } from "../../ui/TextField";
+import { AddressField, type AddressValue } from "../../ui/AddressField";
 import { SectionLabel } from "../../ui/SectionLabel";
 import { Button } from "../../ui/Button";
 import { getEstimate } from "../../shipments/api";
@@ -16,9 +17,9 @@ const CARGO_TYPES = ["General Goods", "Electronics", "Documents", "Fragile Items
 
 export function ShipScreen({ navigation }: Props) {
   const [senderName, setSenderName] = useState("");
-  const [pickupAddress, setPickupAddress] = useState("");
+  const [pickup, setPickup] = useState<AddressValue>({ address: "" });
   const [receiverName, setReceiverName] = useState("");
-  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [delivery, setDelivery] = useState<AddressValue>({ address: "" });
   const [cargoType, setCargoType] = useState("General Goods");
   const [cargoTypeOpen, setCargoTypeOpen] = useState(false);
   const [weight, setWeight] = useState("");
@@ -27,7 +28,7 @@ export function ShipScreen({ navigation }: Props) {
   const [loading, setLoading] = useState(false);
 
   const handleGetEstimate = async () => {
-    if (!senderName.trim() || !pickupAddress.trim() || !receiverName.trim() || !deliveryAddress.trim()) {
+    if (!senderName.trim() || !pickup.address.trim() || !receiverName.trim() || !delivery.address.trim()) {
       setError("Please fill in sender, receiver, and both addresses.");
       return;
     }
@@ -36,16 +37,24 @@ export function ShipScreen({ navigation }: Props) {
     const weightKg = parseFloat(weight) || 12.5;
     setLoading(true);
     try {
-      const tiers = await getEstimate({ weightKg, insured: false });
+      const estimate = await getEstimate({
+        weightKg,
+        insured: false,
+        originPlaceId: pickup.placeId,
+        destinationPlaceId: delivery.placeId,
+      });
       navigation.navigate("GetEstimate", {
         senderName: senderName.trim(),
-        pickupAddress: pickupAddress.trim(),
+        pickupAddress: pickup.address.trim(),
         receiverName: receiverName.trim(),
-        deliveryAddress: deliveryAddress.trim(),
+        deliveryAddress: delivery.address.trim(),
+        pickupPlaceId: pickup.placeId,
+        deliveryPlaceId: delivery.placeId,
+        distanceKm: estimate.distanceKm,
         cargoType,
         weightKg,
         dimensions: dimensions.trim() || "—",
-        tiers,
+        tiers: estimate.tiers,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't get an estimate. Please try again.");
@@ -71,7 +80,7 @@ export function ShipScreen({ navigation }: Props) {
           </View>
           <View className="gap-1">
             <Text className="font-outfit-semibold text-[12px] tracking-[0.48px] text-brand">PICKUP ADDRESS</Text>
-            <TextField icon="map-pin" placeholder="Enter pickup location" value={pickupAddress} onChangeText={setPickupAddress} />
+            <AddressField placeholder="Enter pickup location" value={pickup} onChange={setPickup} />
           </View>
           <View className="gap-1">
             <Text className="font-outfit-semibold text-[12px] tracking-[0.48px] text-brand">RECEIVER NAME</Text>
@@ -79,7 +88,7 @@ export function ShipScreen({ navigation }: Props) {
           </View>
           <View className="gap-1">
             <Text className="font-outfit-semibold text-[12px] tracking-[0.48px] text-brand">DELIVERY ADDRESS</Text>
-            <TextField icon="map-pin" placeholder="Enter delivery location" value={deliveryAddress} onChangeText={setDeliveryAddress} />
+            <AddressField placeholder="Enter delivery location" value={delivery} onChange={setDelivery} />
           </View>
         </View>
 
