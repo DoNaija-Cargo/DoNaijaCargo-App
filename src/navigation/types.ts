@@ -49,7 +49,7 @@ export type ShipStackParamList = {
 export type RidingStackParamList = {
   Ride: undefined;
   RideActive: { rideId: string };
-  Chat: { rider: Rider };
+  Chat: { rider: Rider; rideId: string };
 };
 
 export type AccountStackParamList = {

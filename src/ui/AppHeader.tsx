@@ -5,6 +5,7 @@ import { useNavigation } from "@react-navigation/native";
 import { LogoMark } from "./Logo";
 import { useAuth } from "../auth/AuthContext";
 import { useSettings } from "../settings/SettingsContext";
+import { useNotifications } from "../notifications/useNotifications";
 import { formatCurrency } from "../lib/currency";
 import type { TranslationKey } from "../lib/i18n";
 
@@ -22,21 +23,22 @@ const MENU_LINKS: { tab: string; icon: string; labelKey: TranslationKey }[] = [
   { tab: "AccountTab", icon: "user", labelKey: "menuAccount" },
 ];
 
-export function AppHeader({ notificationCount = 3 }: { notificationCount?: number }) {
+/** Icon per notification type, matching what functions/src/push.ts sends. */
+const TYPE_ICON: Record<string, string> = {
+  tracking: "truck",
+  ride: "map-pin",
+  order: "shopping-bag",
+  wallet: "credit-card",
+  general: "bell",
+};
+
+export function AppHeader() {
   const navigation = useNavigation<any>();
   const { signOut } = useAuth();
   const { currency, t } = useSettings();
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [unread, setUnread] = useState(notificationCount);
-
-  // MOCK: push notifications aren't built — this panel is illustrative,
-  // static sample content, not tied to any real event or backend.
-  const NOTIFICATIONS = [
-    { icon: "truck", title: "Shipment in transit", detail: "Your shipment left the sorting facility", time: "2h ago" },
-    { icon: "map-pin", title: "Rider is close", detail: "Your rider is about 4 minutes away", time: "5m ago" },
-    { icon: "tag", title: "20% off this week", detail: `Free delivery on Shop orders over ${formatCurrency(10000, currency)}`, time: "1d ago" },
-  ] as const;
+  const { notifications, unreadCount: unread, markAllRead } = useNotifications();
 
   return (
     <View className="h-[55px] w-full flex-row items-center justify-between px-5">
@@ -113,23 +115,33 @@ export function AppHeader({ notificationCount = 3 }: { notificationCount?: numbe
             <View className="flex-row items-center justify-between pb-3">
               <Text className="font-outfit-extrabold text-[16px] text-ink">{t("notifications")}</Text>
               {unread > 0 ? (
-                <Pressable onPress={() => setUnread(0)}>
+                <Pressable onPress={() => void markAllRead()}>
                   <Text className="font-outfit-bold text-[12px] text-brand">Mark all read</Text>
                 </Pressable>
               ) : null}
             </View>
-            {NOTIFICATIONS.map((n) => (
-              <View key={n.title} className="flex-row items-start gap-3 border-b-[0.661px] border-[rgba(27,67,50,0.07)] py-3">
-                <View className="size-9 items-center justify-center rounded-full bg-[rgba(27,67,50,0.08)]">
-                  <Feather name={n.icon as any} size={17} color="#1B4332" />
-                </View>
-                <View className="flex-1">
-                  <Text className="font-outfit-semibold text-[13px] text-ink">{n.title}</Text>
-                  <Text className="pt-px font-outfit text-[11.5px] text-muted">{n.detail}</Text>
-                </View>
-                <Text className="font-outfit text-[10px] text-muted">{n.time}</Text>
+            {notifications.length === 0 ? (
+              <View className="items-center py-8">
+                <Feather name="bell-off" size={28} color="#8A9A92" />
+                <Text className="pt-3 font-outfit-semibold text-[13px] text-ink">No notifications yet</Text>
+                <Text className="pt-1 text-center font-outfit text-[11.5px] text-muted">
+                  Updates about your shipments and rides will show up here.
+                </Text>
               </View>
-            ))}
+            ) : (
+              notifications.map((n) => (
+                <View key={n.id} className="flex-row items-start gap-3 border-b-[0.661px] border-[rgba(27,67,50,0.07)] py-3">
+                  <View className="size-9 items-center justify-center rounded-full bg-[rgba(27,67,50,0.08)]">
+                    <Feather name={(TYPE_ICON[n.type] ?? "bell") as any} size={17} color="#1B4332" />
+                  </View>
+                  <View className="flex-1">
+                    <Text className={`text-[13px] text-ink ${n.read ? "font-outfit" : "font-outfit-semibold"}`}>{n.title}</Text>
+                    <Text className="pt-px font-outfit text-[11.5px] text-muted">{n.body}</Text>
+                  </View>
+                  <Text className="font-outfit text-[10px] text-muted">{n.time}</Text>
+                </View>
+              ))
+            )}
           </Pressable>
         </Pressable>
       </Modal>

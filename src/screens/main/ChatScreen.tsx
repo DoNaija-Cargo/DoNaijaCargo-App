@@ -9,8 +9,13 @@ import { useChat, type ChatMessage } from "../../chat/ChatContext";
 type Props = NativeStackScreenProps<RidingStackParamList, "Chat">;
 
 export function ChatScreen({ navigation, route }: Props) {
-  const { rider } = route.params;
-  const { messages, sendMessage, markRead } = useChat();
+  const { rider, rideId } = route.params;
+  const { messages, sendMessage, markRead, openThread } = useChat();
+
+  // Safe to call on every mount: openThread resets to the same ride.
+  useEffect(() => {
+    openThread(rideId);
+  }, [openThread, rideId]);
   const [draft, setDraft] = useState("");
   const listRef = useRef<FlatList<ChatMessage>>(null);
 
@@ -21,7 +26,7 @@ export function ChatScreen({ navigation, route }: Props) {
 
   const handleSend = () => {
     if (!draft.trim()) return;
-    sendMessage(draft);
+    void sendMessage(draft);
     setDraft("");
   };
 

@@ -1,4 +1,4 @@
-import { getFirestore } from "firebase-admin/firestore";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
 
 const EXPO_PUSH_API = "https://exp.host/--/api/v2/push/send";
 
@@ -25,6 +25,31 @@ function chunk<T>(items: T[], size: number): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
   return out;
+}
+
+/**
+ * Write the event into the user's in-app notification feed.
+ *
+ * `type` drives the icon and any tap-through on the client, so it is read
+ * off the push payload's data rather than guessed from the title.
+ */
+async function recordNotification(uid: string, message: PushMessage): Promise<void> {
+  try {
+    await getFirestore()
+      .collection("users")
+      .doc(uid)
+      .collection("notifications")
+      .add({
+        title: message.title,
+        body: message.body,
+        type: (message.data?.type as string) ?? "general",
+        data: message.data ?? {},
+        read: false,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+  } catch (error) {
+    console.warn("[push] could not record notification:", error);
+  }
 }
 
 async function tokensFor(uid: string): Promise<string[]> {
@@ -69,6 +94,12 @@ async function pruneDeadTokens(tokens: string[], tickets: ExpoTicket[]): Promise
  * that triggered it — a shipment still advanced even if the alert didn't land.
  */
 export async function sendPushToUser(uid: string, message: PushMessage): Promise<void> {
+  // Persist first, and regardless of whether a push can be delivered. The
+  // in-app notification feed must show the event even when the user has
+  // declined notifications, has no registered device, or was offline —
+  // otherwise the feed silently disagrees with what actually happened.
+  await recordNotification(uid, message);
+
   try {
     const tokens = await tokensFor(uid);
     if (!tokens.length) return;

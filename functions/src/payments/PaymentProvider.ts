@@ -22,11 +22,32 @@ export type InitializeResult = {
   authorizationUrl: string;
 };
 
+/**
+ * A reusable card handle returned by the gateway after a successful charge.
+ *
+ * Note what this is NOT: a card number. The authorization code is a token
+ * the gateway maps back to the card, and last4/brand/expiry are display
+ * metadata. Storing these is safe; storing a PAN would drag the whole
+ * system into PCI-DSS scope.
+ */
+export type SavedAuthorization = {
+  authorizationCode: string;
+  last4: string;
+  brand: string;
+  expMonth: string;
+  expYear: string;
+  bank?: string;
+  /** Paystack's own flag for whether this card can be charged again. */
+  reusable: boolean;
+};
+
 export type VerifiedPayment = {
   status: "success";
   reference: string;
   /** Amount the gateway confirms was actually paid, in naira. */
   amountNgn: number;
+  /** Present when the charge was made with a reusable card. */
+  authorization?: SavedAuthorization;
 };
 
 export type UnverifiedPayment = {

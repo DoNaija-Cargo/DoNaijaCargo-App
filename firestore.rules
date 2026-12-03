@@ -77,6 +77,27 @@ service cloud.firestore {
       // devices. The client registers and deactivates its own; delete stays
       // closed so the backend's DeviceNotRegistered pruning (which flips
       // active to false) remains the single way tokens retire.
+      // users/{uid}/notifications/{id} — in-app feed, written by the
+      // backend alongside every push. The client may only mark one read;
+      // it must not be able to invent a notification or rewrite the text
+      // of one, so create and delete stay closed and an update may touch
+      // nothing but `read`.
+      match /notifications/{notificationId} {
+        allow read: if isOwner(uid);
+        allow update: if isOwner(uid) && noneOf(['title', 'body', 'type', 'data', 'createdAt']);
+        allow create, delete: if false;
+      }
+
+      // users/{uid}/paymentMethods/{authorizationCode} — gateway card
+      // tokens saved after a successful charge. Written only by the
+      // backend, from what the gateway reported. The client may delete one
+      // ("forget this card") but must not forge or edit one, since a
+      // tampered authorization code points at someone else's card.
+      match /paymentMethods/{methodId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if false;
+      }
+
       match /pushTokens/{token} {
         allow read, create, update: if isOwner(uid);
         allow delete: if false;
@@ -142,6 +163,32 @@ service cloud.firestore {
     match /rides/{rideId} {
       allow read: if isOwnerOf(resource.data);
       allow write: if false;
+
+      // rides/{rideId}/messages/{id} — the ride's chat thread.
+      //
+      // Readable and writable by the ride's owner only, which is checked
+      // against the PARENT ride doc rather than anything in the message:
+      // a client that could set its own ownerUid could write into a
+      // stranger's conversation.
+      //
+      // Messages are immutable once sent (no update/delete): an edited or
+      // vanishing message in a dispute over a delivery is worth less than
+      // no message at all. senderUid is pinned to the caller so a message
+      // cannot be attributed to the rider.
+      match /messages/{messageId} {
+        function rideOwnerUid() {
+          return get(/databases/$(database)/documents/rides/$(rideId)).data.ownerUid;
+        }
+
+        allow read: if isSignedIn() && rideOwnerUid() == request.auth.uid;
+        allow create: if isSignedIn()
+          && rideOwnerUid() == request.auth.uid
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 2000;
+        allow update, delete: if false;
+      }
     }
 
     // ---------------------------------------------------------------------
