@@ -8,3 +8,5 @@ export { requestRide, cancelRide, onRideRequested } from "./rides";
 export { submitHaulage } from "./haulage";
 export { placeOrder } from "./orders";
 export { initializeTopUp, verifyTopUp, paystackWebhook } from "./wallet";
+export { syncPhoneVerification } from "./phone";
+export { placesAutocomplete } from "./places";

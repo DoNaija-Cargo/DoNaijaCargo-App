@@ -37,9 +37,10 @@ before(async () => {
       status: "Pending Pickup",
       total: 24704,
       trackingRef: "DN-2026-00001",
-      priceBreakdown: { base: 20888, weightCharge: 2750, fuel: 1066, insurance: 0, total: 24704 },
+      priceBreakdown: { base: 20888, weightCharge: 2750, distanceCharge: 0, fuel: 1066, insurance: 0, total: 24704 },
       createdAt: Date.now(),
     });
+    await setDoc(doc(db, "users/alice"), { fullName: "Alice", email: "alice@example.com", phone: "+2348031111111" });
     await setDoc(doc(db, "users/alice/wallet/current"), { balance: 36650, walletId: "WLT-1001", currency: "NGN" });
     await setDoc(doc(db, "products/test-product"), {
       name: "Test Product",
@@ -119,4 +120,43 @@ test("a client cannot delete a product", async () => {
 
 test("(control) any signed-in user CAN read products", async () => {
   await assertSucceeds(getDoc(doc(firestoreAs("bob"), "products/test-product")));
+});
+
+// --- phone verification: a client must not be able to assert its own ---
+
+test("a client cannot set phoneVerified on their own profile", async () => {
+  // The whole point of the flag is that only syncPhoneVerification (Admin
+  // SDK, after a real OTP challenge) can set it. A client that could write
+  // it could claim a verified number it does not control.
+  await assertFails(updateDoc(doc(firestoreAs("alice"), "users/alice"), { phoneVerified: true }));
+});
+
+test("a client cannot smuggle phoneVerified in at profile creation", async () => {
+  await assertFails(
+    setDoc(doc(firestoreAs("bob"), "users/bob"), {
+      fullName: "Bob",
+      email: "bob@example.com",
+      phone: "+2348030000000",
+      phoneVerified: true,
+    })
+  );
+});
+
+test("(control) a client CAN update other fields on their own profile", async () => {
+  await assertSucceeds(updateDoc(doc(firestoreAs("alice"), "users/alice"), { fullName: "Alice Updated" }));
+});
+
+// --- walletTopups: backend-owned ---
+
+test("a client cannot create a wallet top-up record", async () => {
+  // Forging one of these with credited:false and a large amount would be a
+  // direct path to minting balance.
+  await assertFails(
+    setDoc(doc(firestoreAs("alice"), "walletTopups/forged"), {
+      uid: "alice",
+      amountNgn: 500000,
+      verifiedAmountNgn: 500000,
+      credited: false,
+    })
+  );
 });

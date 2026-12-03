@@ -37,8 +37,18 @@ service cloud.firestore {
     // users/{uid} — profile. Doc id is the uid, so ownership is the path
     // segment itself; no ownerUid field needed.
     // ---------------------------------------------------------------------
+    // phoneVerified/phoneVerifiedAt are set only by the syncPhoneVerification
+    // function, which reads the number off the Firebase Auth record after a
+    // real OTP challenge. The client must never be able to assert its own
+    // verification — that is the entire value of the flag.
+    function verificationFields() {
+      return ['phoneVerified', 'phoneVerifiedAt'];
+    }
+
     match /users/{uid} {
-      allow read, create, update: if isOwner(uid);
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && keysExclude(request.resource.data, verificationFields());
+      allow update: if isOwner(uid) && noneOf(verificationFields());
       allow delete: if false;
 
       // users/{uid}/wallet/current — balance/walletId/currency.
@@ -61,6 +71,15 @@ service cloud.firestore {
       // users/{uid}/cart/{productId} — client owns this outright.
       match /cart/{productId} {
         allow read, write: if isOwner(uid);
+      }
+
+      // users/{uid}/pushTokens/{token} — Expo push tokens for this user's
+      // devices. The client registers and deactivates its own; delete stays
+      // closed so the backend's DeviceNotRegistered pruning (which flips
+      // active to false) remains the single way tokens retire.
+      match /pushTokens/{token} {
+        allow read, create, update: if isOwner(uid);
+        allow delete: if false;
       }
     }
 

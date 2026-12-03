@@ -30,6 +30,14 @@ export type ShipmentDetails = {
   cargoType: string;
   weightKg: number;
   dimensions: string;
+  /**
+   * Google place ids, carried through so bookShipment can re-resolve the
+   * route server-side. Absent when the address was typed as free text.
+   */
+  pickupPlaceId?: string;
+  deliveryPlaceId?: string;
+  /** Road distance the quote was priced against, if Maps resolved one. */
+  distanceKm?: number | null;
 };
 
 export type ShipStackParamList = {

@@ -14,7 +14,7 @@ type Props = NativeStackScreenProps<ShipStackParamList, "GetEstimate">;
 
 export function GetEstimateScreen({ navigation, route }: Props) {
   const { currency } = useSettings();
-  const { senderName, pickupAddress, receiverName, deliveryAddress, cargoType, weightKg, dimensions } = route.params;
+  const { senderName, pickupAddress, receiverName, deliveryAddress, cargoType, weightKg, dimensions, pickupPlaceId, deliveryPlaceId, distanceKm } = route.params;
   const [service, setService] = useState<ServiceTier>("express");
   const [insured, setInsured] = useState(false);
   const [tiers, setTiers] = useState(route.params.tiers);
@@ -33,8 +33,15 @@ export function GetEstimateScreen({ navigation, route }: Props) {
       // the function rather than adding ₦500 on the client. Keep showing
       // the previous numbers while this is in flight (optimistic), rather
       // than blanking the panel.
-      const nextTiers = await getEstimate({ weightKg, insured: next });
-      setTiers(nextTiers);
+      // The place ids must go back too. Without them the server prices
+      // with no distance component and the total silently drops.
+      const estimate = await getEstimate({
+        weightKg,
+        insured: next,
+        originPlaceId: pickupPlaceId,
+        destinationPlaceId: deliveryPlaceId,
+      });
+      setTiers(estimate.tiers);
     } catch (err) {
       setInsured(!next);
       setError(err instanceof Error ? err.message : "Couldn't update the estimate. Please try again.");
@@ -48,8 +55,8 @@ export function GetEstimateScreen({ navigation, route }: Props) {
     setBooking(true);
     try {
       const { trackingRef } = await bookShipment({
-        sender: { name: senderName, address: pickupAddress },
-        receiver: { name: receiverName, address: deliveryAddress },
+        sender: { name: senderName, address: pickupAddress, placeId: pickupPlaceId },
+        receiver: { name: receiverName, address: deliveryAddress, placeId: deliveryPlaceId },
         cargo: { type: cargoType, weightKg, dimensions },
         serviceTier: service,
         insured,
@@ -155,6 +162,16 @@ export function GetEstimateScreen({ navigation, route }: Props) {
           <Text className="text-subhead font-outfit text-[#6B7280]">Weight charge ({weightKg} kg × {formatCurrency(220, currency)})</Text>
           <Text className="text-subhead font-outfit-semibold text-body">{formatCurrency(breakdown.weightCharge, currency)}</Text>
         </View>
+        {breakdown.distanceCharge > 0 ? (
+          <View className="flex-row items-center justify-between">
+            <Text className="text-subhead font-outfit text-[#6B7280]">
+              Distance{distanceKm ? ` (${distanceKm} km)` : ""}
+            </Text>
+            <Text className="text-subhead font-outfit-semibold text-body">
+              {formatCurrency(breakdown.distanceCharge, currency)}
+            </Text>
+          </View>
+        ) : null}
         <View className="flex-row items-center justify-between">
           <Text className="text-subhead font-outfit text-[#6B7280]">Fuel surcharge</Text>
           <Text className="text-subhead font-outfit-semibold text-body">{formatCurrency(breakdown.fuel, currency)}</Text>

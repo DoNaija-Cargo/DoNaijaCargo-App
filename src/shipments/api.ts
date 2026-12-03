@@ -6,6 +6,8 @@ export type ServiceTier = "standard" | "express" | "priority";
 export type PriceBreakdown = {
   base: number;
   weightCharge: number;
+  /** Charged only on distance beyond the included allowance. 0 for local runs. */
+  distanceCharge: number;
   fuel: number;
   insurance: number;
   total: number;
@@ -13,18 +15,33 @@ export type PriceBreakdown = {
 
 export type EstimateTiers = Record<ServiceTier, PriceBreakdown>;
 
-type GetEstimateInput = { weightKg: number; insured: boolean };
-type GetEstimateOutput = { tiers: EstimateTiers };
+type GetEstimateInput = {
+  weightKg: number;
+  insured: boolean;
+  /** Omit for an indicative quote with no distance component. */
+  originPlaceId?: string;
+  destinationPlaceId?: string;
+};
 
-const getEstimateCallable = httpsCallable<GetEstimateInput, GetEstimateOutput>(functions, "getEstimate");
+export type EstimateResult = {
+  tiers: EstimateTiers;
+  /** Null when no route could be resolved. */
+  distanceKm: number | null;
+  durationMinutes: number | null;
+  /** True when distance came from a straight-line fallback, not Google. */
+  distanceEstimated: boolean | null;
+};
+
+const getEstimateCallable = httpsCallable<GetEstimateInput, EstimateResult>(functions, "getEstimate");
 
 /** Server-computed price for all three service tiers — never trust a locally-derived total. */
-export async function getEstimate(input: GetEstimateInput): Promise<EstimateTiers> {
+export async function getEstimate(input: GetEstimateInput): Promise<EstimateResult> {
   const { data } = await getEstimateCallable(input);
-  return data.tiers;
+  return data;
 }
 
-export type Party = { name: string; address: string };
+/** `placeId` lets the backend re-resolve the route; free-text addresses omit it. */
+export type Party = { name: string; address: string; placeId?: string };
 export type Cargo = { type: string; weightKg: number; dimensions: string };
 
 export type BookShipmentInput = {

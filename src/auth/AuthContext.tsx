@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { registerForPush, unregisterPush } from "../notifications/registerForPush";
 import { Platform } from "react-native";
 import Constants from "expo-constants";
 import * as Crypto from "expo-crypto";
@@ -194,6 +195,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setIsInitializing(false);
+
+      // Fire-and-forget: registerForPush never throws and never blocks
+      // sign-in. A user who declines notifications, or is on a simulator,
+      // gets a fully working app regardless.
+      if (nextUser) void registerForPush(nextUser.uid);
     });
   }, []);
 
@@ -310,7 +316,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       },
 
-      signOut: () => firebaseSignOut(auth),
+      signOut: async () => {
+        // Deactivate this device's push token BEFORE dropping the session —
+        // afterwards the Firestore write would fail the security rules, and
+        // a shared device would keep buzzing with the old user's shipments.
+        if (user) await unregisterPush(user.uid);
+        await firebaseSignOut(auth);
+      },
     }),
     [user, isInitializing]
   );

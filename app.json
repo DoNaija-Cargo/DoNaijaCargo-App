@@ -28,7 +28,14 @@
     "plugins": [
       "expo-font",
       "expo-splash-screen",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      [
+        "expo-notifications",
+        {
+          "color": "#1B4332",
+          "defaultChannel": "shipment-updates"
+        }
+      ]
     ],
     "extra": {
       "eas": {
