@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Linking, Modal, Pressable, Text, TextInput, View } from "react-native";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
-import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming, Easing } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming, Easing } from "react-native-reanimated";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { RidingStackParamList } from "../../navigation/types";
 import { AppHeader } from "../../ui/AppHeader";
 import { MapIllustration } from "../../ui/MapIllustration";
+import { projectToMap } from "../../rides/projectToMap";
 import { PulsingMarker } from "../../ui/PulsingMarker";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useChat } from "../../chat/ChatContext";
@@ -30,6 +31,9 @@ export function RideActiveScreen({ navigation, route }: Props) {
   }, [openThread, route.params.rideId]);
 
   const matched = ride?.status === "matched" && rider !== null;
+  // Dispatch found nobody nearby. A real outcome that has to be shown —
+  // otherwise the user watches "Finding your rider…" forever.
+  const noDrivers = ride?.status === "no_drivers";
 
   const handleQuickSend = () => {
     if (!message.trim()) return;
@@ -49,27 +53,27 @@ export function RideActiveScreen({ navigation, route }: Props) {
     }
   };
 
-  const leftPct = useSharedValue(78);
-  const topPct = useSharedValue(10);
+  // The marker now follows the driver's reported GPS instead of looping on
+  // a timer. It animates BETWEEN real pings purely so movement looks
+  // smooth; if the pings stop, so does the marker.
+  const mapPosition = projectToMap(ride?.riderLocation ?? null, ride?.pickupLocation ?? null);
+  const leftPct = useSharedValue(mapPosition?.leftPct ?? 50);
+  const topPct = useSharedValue(mapPosition?.topPct ?? 50);
 
   useEffect(() => {
-    const easing = Easing.inOut(Easing.quad);
-    leftPct.value = withRepeat(
-      withSequence(withTiming(40, { duration: 2200, easing }), withTiming(20, { duration: 2200, easing })),
-      -1,
-      true
-    );
-    topPct.value = withRepeat(
-      withSequence(withTiming(22, { duration: 2200, easing }), withTiming(34, { duration: 2200, easing })),
-      -1,
-      true
-    );
-  }, [leftPct, topPct]);
+    if (!mapPosition) return;
+    leftPct.value = withTiming(mapPosition.leftPct, { duration: 900, easing: Easing.out(Easing.quad) });
+    topPct.value = withTiming(mapPosition.topPct, { duration: 900, easing: Easing.out(Easing.quad) });
+  }, [mapPosition?.leftPct, mapPosition?.topPct, leftPct, topPct]);
 
   const riderStyle = useAnimatedStyle(() => ({
     left: `${leftPct.value}%`,
     top: `${topPct.value}%`,
   }));
+
+  // No position yet means the driver hasn't pinged. Hiding the marker is
+  // more honest than parking it somewhere arbitrary.
+  const showRiderMarker = mapPosition !== null;
 
   return (
     <View className="flex-1 bg-[#C8DCC5]">
@@ -77,13 +81,16 @@ export function RideActiveScreen({ navigation, route }: Props) {
         <MapIllustration width={393} height={420} />
       </View>
 
-      <Animated.View style={[{ position: "absolute" }, riderStyle]}>
-        <View className="size-8 items-center justify-center rounded-full bg-white shadow">
-          <MaterialCommunityIcons name="moped" size={18} color="#1B4332" />
-        </View>
-      </Animated.View>
+      {showRiderMarker ? (
+        <Animated.View style={[{ position: "absolute" }, riderStyle]}>
+          <View className="size-8 items-center justify-center rounded-full bg-white shadow">
+            <MaterialCommunityIcons name="moped" size={18} color="#1B4332" />
+          </View>
+        </Animated.View>
+      ) : null}
 
-      <View className="absolute" style={{ left: "20%", top: "34%" }}>
+      {/* Pickup point, where the map is centred. */}
+      <View className="absolute" style={{ left: "50%", top: "50%" }}>
         <PulsingMarker size={10} ringSize={30} color="#1B4332" />
       </View>
 
@@ -97,12 +104,26 @@ export function RideActiveScreen({ navigation, route }: Props) {
         </View>
 
         <View className="mt-4 flex-row items-center gap-2">
-          <View className="size-2 rounded-full bg-brand" />
+          <View className={`size-2 rounded-full ${noDrivers ? "bg-[#B45309]" : "bg-brand"}`} />
           <Text className="font-outfit-bold text-[14px] text-ink">
-            {matched ? "Rider is on the way!" : "Finding your rider…"}
+            {matched ? "Rider is on the way!" : noDrivers ? "No riders available nearby" : "Finding your rider…"}
           </Text>
           {matched ? <Text className="ml-auto font-outfit-semibold text-[13px] text-brand">~{etaRemaining} min away</Text> : null}
         </View>
+
+        {noDrivers ? (
+          <View className="mt-3 gap-3 rounded-2xl bg-[#FEF3C7] p-3">
+            <Text className="font-outfit text-[12.5px] leading-[18px] text-[#78350F]">
+              We couldn't find a rider near your pickup point right now. Nothing has been charged.
+            </Text>
+            <Pressable
+              onPress={() => navigation.goBack()}
+              className="items-center rounded-xl bg-brand py-3 active:opacity-80"
+            >
+              <Text className="font-outfit-bold text-[13px] text-white">Try again</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         {matched && rider ? (
           <>
@@ -247,7 +268,9 @@ export function RideActiveScreen({ navigation, route }: Props) {
                 <Text className="pb-2 text-center text-[36px]">⚠️</Text>
                 <Text className="pb-2 text-center font-outfit-extrabold text-[18px] text-ink">Cancel this ride?</Text>
                 <Text className="pb-5 text-center font-outfit text-[13px] leading-[19px] text-muted">
-                  {matched && rider ? `${rider.name} is already on the way. ` : ""}A {formatCurrency(500, currency)} cancellation fee may apply.
+                  {matched && rider
+                    ? `${rider.name} is already on the way, so a ${formatCurrency(500, currency)} cancellation fee applies.`
+                    : "No rider has been assigned yet, so there's no cancellation fee."}
                 </Text>
                 <View className="flex-row gap-3">
                   <Pressable

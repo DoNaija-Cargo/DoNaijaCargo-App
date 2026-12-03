@@ -192,6 +192,23 @@ service cloud.firestore {
     }
 
     // ---------------------------------------------------------------------
+    // drivers/{uid} — the fleet.
+    //
+    // Entirely backend-owned. Drivers are onboarded by an operator
+    // (functions/src/scripts/setDriver.ts) and change their own
+    // availability and location through callables that verify the `driver`
+    // custom claim — never by writing here. A client able to write this
+    // could mark itself available, or move another driver's marker.
+    //
+    // Not readable either: it holds every driver's live position and phone
+    // number. Customers get the assigned driver's details copied onto
+    // their own ride doc, and nothing more.
+    // ---------------------------------------------------------------------
+    match /drivers/{driverUid} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------------------
     // haulageRequests/{id} — quote requests, created by submitHaulage.
     // Same reasoning as rides: once ops staff (not the client) is what
     // flips status to 'contacted', that has to go through trusted backend

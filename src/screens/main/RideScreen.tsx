@@ -9,6 +9,7 @@ import { BobbingPin } from "../../ui/BobbingPin";
 import { Button } from "../../ui/Button";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { requestRide, VEHICLE_RATE_PREVIEW } from "../../rides/api";
+import { AddressField, type AddressValue } from "../../ui/AddressField";
 import { useSettings } from "../../settings/SettingsContext";
 import { formatCurrency } from "../../lib/currency";
 
@@ -31,22 +32,36 @@ const NEARBY_RIDERS = [
 export function RideScreen({ navigation }: Props) {
   const { currency } = useSettings();
   const [vehicle, setVehicle] = useState<(typeof VEHICLES)[number]["key"]>("bike");
-  const [pickup, setPickup] = useState("15 Adeola Odeku St, VI");
-  const [destination, setDestination] = useState("");
+  // No pre-filled demo address: an address the user didn't enter is one
+  // they might not notice before requesting a rider to it.
+  const [pickup, setPickup] = useState<AddressValue>({ address: "" });
+  const [destination, setDestination] = useState<AddressValue>({ address: "" });
   const [error, setError] = useState("");
   const [requesting, setRequesting] = useState(false);
 
   const preview = VEHICLE_RATE_PREVIEW[vehicle];
 
   const handleRequest = async () => {
-    if (!destination.trim()) {
+    if (!pickup.address.trim()) {
+      setError("Enter a pickup location.");
+      return;
+    }
+    if (!destination.address.trim()) {
       setError("Enter a delivery destination.");
       return;
     }
     setError("");
     setRequesting(true);
     try {
-      const { id } = await requestRide({ pickup: pickup.trim(), dropoff: destination.trim(), vehicleType: vehicle });
+      const { id } = await requestRide({
+        pickup: pickup.address.trim(),
+        dropoff: destination.address.trim(),
+        vehicleType: vehicle,
+        // Place ids let the backend price by road distance and rank
+        // drivers by how close they actually are.
+        pickupPlaceId: pickup.placeId,
+        dropoffPlaceId: destination.placeId,
+      });
       navigation.navigate("RideActive", { rideId: id });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't request a rider. Please try again.");
@@ -69,12 +84,6 @@ export function RideScreen({ navigation }: Props) {
         <AppHeader />
       </SafeAreaView>
 
-      <View className="absolute left-4 top-[110px] rounded-md bg-white/70 px-[7px] py-[3px]">
-        <Text className="font-outfit-bold text-[9px] tracking-[0.54px] text-brand opacity-80">VICTORIA ISLAND</Text>
-      </View>
-      <View className="absolute right-4 top-[110px] rounded-md bg-white/70 px-[7px] py-[3px]">
-        <Text className="font-outfit-bold text-[9px] tracking-[0.54px] text-[#1e3a5f] opacity-80">5 RIDERS NEARBY</Text>
-      </View>
 
       <View className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-white px-[18px] pb-4 pt-5 shadow-lg">
         <View className="items-center">
@@ -83,27 +92,15 @@ export function RideScreen({ navigation }: Props) {
         <Text className="pt-4 text-headline font-outfit-semibold text-ink">Book a Rider</Text>
 
         <View className="mt-[14px] gap-2">
-          <View className="flex-row items-center gap-2 rounded-xl border-[1.322px] border-border-brand bg-surface px-[13px] py-[11px]">
-            <View className="size-2 rounded-full bg-brand" />
-            <TextInput
-              className="flex-1 font-outfit-medium text-[13px] text-ink"
-              value={pickup}
-              onChangeText={setPickup}
-            />
-          </View>
-          <View className="flex-row items-center gap-2 rounded-xl border-[1.322px] border-border-brand bg-surface px-[13px] py-[11px]">
-            <Feather name="map-pin" size={16} color="#374151" />
-            <TextInput
-              className="flex-1 font-outfit-medium text-[13px] text-ink"
-              placeholder="Delivery destination"
-              placeholderTextColor="#99A1AF"
-              value={destination}
-              onChangeText={(t) => {
-                setDestination(t);
-                setError("");
-              }}
-            />
-          </View>
+          <AddressField placeholder="Pickup location" value={pickup} onChange={setPickup} />
+          <AddressField
+            placeholder="Delivery destination"
+            value={destination}
+            onChange={(v) => {
+              setDestination(v);
+              setError("");
+            }}
+          />
         </View>
         {error ? <Text className="pt-2 text-footnote font-outfit-semibold text-[#DC2626]">{error}</Text> : null}
 
