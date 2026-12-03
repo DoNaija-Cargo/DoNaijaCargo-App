@@ -10,7 +10,7 @@ import { AppHeader } from "../../ui/AppHeader";
 import { TextField } from "../../ui/TextField";
 import { Button } from "../../ui/Button";
 import { useWallet } from "../../wallet/useWallet";
-import { topUpWallet } from "../../wallet/api";
+import { runTopUpFlow } from "../../wallet/api";
 import { useShipments } from "../../shipments/useShipments";
 import { useRides } from "../../rides/useRides";
 import { useSettings } from "../../settings/SettingsContext";
@@ -104,7 +104,13 @@ export function AccountScreen() {
     setTopUpError("");
     setToppingUp(true);
     try {
-      await topUpWallet({ amount: amountNgn });
+      const outcome = await runTopUpFlow(amountNgn);
+      if (outcome.status === "cancelled") {
+        setTopUpError("Payment cancelled.");
+        return;
+      }
+      // "pending" closes too: the webhook finishes the job and the balance
+      // arrives over the wallet's Firestore listener.
       closeTopUp();
     } catch (err) {
       setTopUpError(err instanceof Error ? err.message : "Couldn't add funds. Please try again.");
