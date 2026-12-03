@@ -132,6 +132,29 @@ async function verifyAndCredit(reference: string): Promise<{ balance: number; al
     verifiedAt: FieldValue.serverTimestamp(),
   });
 
+  // Save the reusable card handle, if the gateway returned one. Keyed by
+  // authorization code so paying twice with the same card updates one entry
+  // instead of listing it twice. Only ever a token plus display metadata —
+  // never a card number.
+  if (result.authorization?.reusable) {
+    const uid = snap.data()!.uid as string;
+    const auth = result.authorization;
+    await db
+      .collection("users")
+      .doc(uid)
+      .collection("paymentMethods")
+      .doc(auth.authorizationCode)
+      .set(
+        {
+          ...auth,
+          lastUsedAt: FieldValue.serverTimestamp(),
+          createdAt: FieldValue.serverTimestamp(),
+        },
+        { merge: true },
+      )
+      .catch((error) => console.warn("Could not save payment method", error));
+  }
+
   return creditVerifiedTopUp(reference);
 }
 

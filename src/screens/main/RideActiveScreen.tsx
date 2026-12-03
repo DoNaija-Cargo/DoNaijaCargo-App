@@ -19,9 +19,16 @@ export function RideActiveScreen({ navigation, route }: Props) {
   const { currency } = useSettings();
   const [sheet, setSheet] = useState<"none" | "contact" | "cancel">("none");
   const [message, setMessage] = useState("");
-  const { unreadCount, sendMessage } = useChat();
+  const { unreadCount, sendMessage, openThread } = useChat();
   const { ride, etaRemaining, cancelling, error, cancel } = useRide(route.params.rideId);
   const rider = ride?.rider ?? null;
+
+  // Bind the chat provider to this ride so messages land in the right
+  // thread, including the quick-send below which fires before Chat opens.
+  useEffect(() => {
+    openThread(route.params.rideId);
+  }, [openThread, route.params.rideId]);
+
   const matched = ride?.status === "matched" && rider !== null;
 
   const handleQuickSend = () => {
@@ -29,7 +36,7 @@ export function RideActiveScreen({ navigation, route }: Props) {
     sendMessage(message);
     setMessage("");
     setSheet("none");
-    navigation.navigate("Chat", { rider: rider! });
+    navigation.navigate("Chat", { rider: rider!, rideId: route.params.rideId });
   };
 
   const handleConfirmCancel = async () => {
@@ -206,7 +213,7 @@ export function RideActiveScreen({ navigation, route }: Props) {
                 <Pressable
                   onPress={() => {
                     setSheet("none");
-                    navigation.navigate("Chat", { rider: rider! });
+                    navigation.navigate("Chat", { rider: rider!, rideId: route.params.rideId });
                   }}
                   className="mb-3 flex-row items-center justify-center gap-2 rounded-2xl bg-[#EEF1EF] py-3"
                 >

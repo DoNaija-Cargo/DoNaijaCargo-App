@@ -16,7 +16,8 @@
     "seed:products": "npm run build && node lib/scripts/seedProducts.js",
     "test:unit": "npm run build && node --test lib/pricing.test.js",
     "test:integration": "npm run build && node --test lib/orders.test.js",
-    "test": "npm run build && node --test lib/*.test.js"
+    "test": "npm run build && node --test lib/*.test.js",
+    "set:operator": "npm run build && node lib/scripts/setOperator.js"
   },
   "dependencies": {
     "firebase-admin": "^14.3.0",

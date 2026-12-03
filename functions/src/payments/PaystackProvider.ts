@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type {
   InitializeResult,
   PaymentProvider,
+  SavedAuthorization,
   VerifyResult,
 } from "./PaymentProvider";
 
@@ -25,6 +26,15 @@ type PaystackVerifyResponse = {
     amount: number; // kobo
     currency: string;
     gateway_response?: string;
+    authorization?: {
+      authorization_code?: string;
+      last4?: string;
+      card_type?: string;
+      exp_month?: string;
+      exp_year?: string;
+      bank?: string;
+      reusable?: boolean;
+    };
   };
 };
 
@@ -123,7 +133,21 @@ export class PaystackProvider implements PaymentProvider {
       return { status: "failed", reference, reason: `Unexpected currency ${currency}.` };
     }
 
-    return { status: "success", reference, amountNgn: amount / KOBO };
+    const auth = body.data.authorization;
+    const authorization: SavedAuthorization | undefined =
+      auth?.authorization_code && auth.last4
+        ? {
+            authorizationCode: auth.authorization_code,
+            last4: auth.last4,
+            brand: auth.card_type ?? "card",
+            expMonth: auth.exp_month ?? "",
+            expYear: auth.exp_year ?? "",
+            ...(auth.bank ? { bank: auth.bank } : {}),
+            reusable: auth.reusable === true,
+          }
+        : undefined;
+
+    return { status: "success", reference, amountNgn: amount / KOBO, authorization };
   }
 
   parseWebhook(rawBody: Buffer, signature: string | undefined): string | null {
