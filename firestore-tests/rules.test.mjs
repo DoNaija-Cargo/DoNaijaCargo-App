@@ -42,6 +42,13 @@ before(async () => {
     });
     await setDoc(doc(db, "users/alice"), { fullName: "Alice", email: "alice@example.com", phone: "+2348031111111" });
     await setDoc(doc(db, "users/alice/wallet/current"), { balance: 36650, walletId: "WLT-1001", currency: "NGN" });
+    await setDoc(doc(db, "rides/alice-ride"), {
+      ownerUid: "alice",
+      pickup: "VI",
+      dropoff: "Ikeja",
+      vehicleType: "bike",
+      status: "searching",
+    });
     await setDoc(doc(db, "products/test-product"), {
       name: "Test Product",
       price: 1000,
@@ -157,6 +164,40 @@ test("a client cannot create a wallet top-up record", async () => {
       amountNgn: 500000,
       verifiedAmountNgn: 500000,
       credited: false,
+    })
+  );
+});
+
+// --- drivers: fleet data is backend-only ---
+
+test("a client cannot read the driver fleet", async () => {
+  // Driver docs hold live GPS and phone numbers for every driver. Only the
+  // assigned driver's details are copied onto the customer's own ride doc.
+  await assertFails(getDoc(doc(firestoreAs("alice"), "drivers/some-driver")));
+});
+
+test("a client cannot mark itself available as a driver", async () => {
+  await assertFails(
+    setDoc(doc(firestoreAs("alice"), "drivers/alice"), {
+      name: "Alice",
+      vehicleType: "bike",
+      available: true,
+    })
+  );
+});
+
+// --- ride chat: scoped to the ride's owner ---
+
+test("a client cannot read someone else's ride chat", async () => {
+  await assertFails(getDoc(doc(firestoreAs("bob"), "rides/alice-ride/messages/m1")));
+});
+
+test("a client cannot post a message attributed to someone else", async () => {
+  await assertFails(
+    setDoc(doc(firestoreAs("alice"), "rides/alice-ride/messages/forged"), {
+      senderUid: "the-rider",
+      text: "I have collected payment in cash",
+      createdAt: Date.now(),
     })
   );
 });

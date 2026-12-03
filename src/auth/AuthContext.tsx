@@ -31,44 +31,36 @@ import { auth, db } from "../lib/firebase";
 const INITIAL_WALLET_BALANCE_NGN = 0;
 
 /**
- * Gates what Google/Apple sign-in actually do:
+ * Social sign-in is always the real provider flow now.
  *
- *  - false (default): SignInScreen/SignUpScreen show the mocked, timer-based
- *    sheets (GoogleAuthSheet / AppleAuthSheet), and "success" signs in, or on
- *    first use creates, a real Firebase user for the demo identity the sheet
- *    displays — so the rest of the app gets a genuine session + Firestore
- *    profile/wallet instead of a faked isAuthenticated flip.
- *  - true: the mock sheets are bypassed and signInWithGoogle/signInWithApple
- *    run the real native flow (GoogleSignin / expo-apple-authentication),
- *    exchanging the provider's credential with Firebase. Requires the
- *    GOOGLE_SIGNIN_* env vars to be set (see .env.example) and a rebuilt dev
- *    client — these are native modules, not available in Expo Go.
+ * The previous EXPO_PUBLIC_AUTH_SOCIAL_REAL flag defaulted to OFF, which
+ * signed everyone into one shared demo account using a password written in
+ * this file. That is removed: a credential in source is a credential in
+ * every build, and "it's only the demo path" stops being true the moment a
+ * build ships with the flag unset.
+ *
+ * Google/Apple now either run the real native flow or report honestly that
+ * they are unavailable on this platform. Requires the GOOGLE_SIGNIN_* env
+ * vars (see .env.example) and a rebuilt dev client — these are native
+ * modules and do not work in Expo Go.
  */
-export const AUTH_SOCIAL_REAL = process.env.EXPO_PUBLIC_AUTH_SOCIAL_REAL === "true";
 
 /** Apple only offers a native sign-in surface on iOS — no Android equivalent. */
-export const APPLE_SIGN_IN_SUPPORTED = !AUTH_SOCIAL_REAL || Platform.OS === "ios";
+export const APPLE_SIGN_IN_SUPPORTED = Platform.OS === "ios";
 
 /**
  * @react-native-google-signin/google-signin has no free web implementation
  * (its web build is a sponsor-only feature — see GoogleSignin.web.js, which
- * just throws "not-implemented" for every method). So even with
- * AUTH_SOCIAL_REAL on, web keeps using the mocked GoogleAuthSheet flow.
+ * throws "not-implemented" for every method).
  */
-export const GOOGLE_SIGN_IN_SUPPORTED = !AUTH_SOCIAL_REAL || Platform.OS !== "web";
+export const GOOGLE_SIGN_IN_SUPPORTED = Platform.OS !== "web";
 
-// Fixed demo identities, matching GoogleAuthSheet's DEMO_ACCOUNT and
-// AppleAuthSheet's DEMO_APPLE_ID. Password is only ever used for this
-// mock path — never shown to the user, never a "real" credential.
-const DEMO_SOCIAL_PASSWORD = "DoNaijaCargoDemo!1";
-const DEMO_GOOGLE_ACCOUNT = { fullName: "Adebayo Okafor", email: "adebayo.okafor@gmail.com" };
-const DEMO_APPLE_ACCOUNT = { fullName: "Adebayo Okafor", email: "adebayo.o@icloud.com" };
 
 const googleSignInConfig = Constants.expoConfig?.extra?.googleSignIn as
   | { webClientId?: string; iosClientId?: string }
   | undefined;
 
-if (AUTH_SOCIAL_REAL && GOOGLE_SIGN_IN_SUPPORTED && googleSignInConfig?.webClientId) {
+if (GOOGLE_SIGN_IN_SUPPORTED && googleSignInConfig?.webClientId) {
   GoogleSignin.configure({
     webClientId: googleSignInConfig.webClientId,
     iosClientId: googleSignInConfig.iosClientId,
@@ -151,22 +143,6 @@ async function hasNoProfileDoc(uid: string): Promise<boolean> {
   return !snap.exists();
 }
 
-/** Signs in the fixed demo identity, creating it (profile + wallet) on first use. */
-async function ensureDemoUser(account: { fullName: string; email: string }): Promise<User> {
-  try {
-    const { user } = await signInWithEmailAndPassword(auth, account.email, DEMO_SOCIAL_PASSWORD);
-    return user;
-  } catch (error) {
-    const code = errorCode(error);
-    if (code !== "auth/user-not-found" && code !== "auth/invalid-credential") throw error;
-
-    const { user } = await createUserWithEmailAndPassword(auth, account.email, DEMO_SOCIAL_PASSWORD);
-    await updateProfile(user, { displayName: account.fullName });
-    await createUserDocs(user, account.fullName, account.email, "");
-    return user;
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Context
 // ---------------------------------------------------------------------------
@@ -228,13 +204,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
 
       signInWithGoogle: async () => {
-        if (!AUTH_SOCIAL_REAL || !GOOGLE_SIGN_IN_SUPPORTED) {
-          try {
-            await ensureDemoUser(DEMO_GOOGLE_ACCOUNT);
-          } catch (error) {
-            throw new Error(friendlyAuthError(error));
-          }
-          return;
+        if (!GOOGLE_SIGN_IN_SUPPORTED) {
+          throw new Error("Google sign-in isn't available on this platform. Use email and password.");
         }
         if (!googleSignInConfig?.webClientId) {
           throw new Error("Google sign-in isn't configured. Set GOOGLE_SIGNIN_WEB_CLIENT_ID and rebuild.");
@@ -273,14 +244,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
 
       signInWithApple: async () => {
-        if (!AUTH_SOCIAL_REAL) {
-          try {
-            await ensureDemoUser(DEMO_APPLE_ACCOUNT);
-          } catch (error) {
-            throw new Error(friendlyAuthError(error));
-          }
-          return;
-        }
         try {
           if (Platform.OS !== "ios" || !(await AppleAuthentication.isAvailableAsync())) {
             throw new Error("Apple sign-in isn't available on this device.");

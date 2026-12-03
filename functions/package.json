@@ -14,10 +14,11 @@
     "deploy": "firebase deploy --only functions",
     "logs": "firebase functions:log",
     "seed:products": "npm run build && node lib/scripts/seedProducts.js",
-    "test:unit": "npm run build && node --test lib/pricing.test.js",
+    "test:unit": "npm run build && node --test lib/pricing.test.js lib/ridePricing.test.js",
     "test:integration": "npm run build && node --test lib/orders.test.js",
     "test": "npm run build && node --test lib/*.test.js",
-    "set:operator": "npm run build && node lib/scripts/setOperator.js"
+    "set:operator": "npm run build && node lib/scripts/setOperator.js",
+    "set:driver": "npm run build && node lib/scripts/setDriver.js"
   },
   "dependencies": {
     "firebase-admin": "^14.3.0",

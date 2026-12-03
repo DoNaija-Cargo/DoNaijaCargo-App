@@ -3,7 +3,7 @@ import { Modal, Pressable, Text, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { AuthStackParamList } from "../../navigation/types";
-import { AUTH_SOCIAL_REAL, APPLE_SIGN_IN_SUPPORTED, GOOGLE_SIGN_IN_SUPPORTED, useAuth } from "../../auth/AuthContext";
+import { APPLE_SIGN_IN_SUPPORTED, GOOGLE_SIGN_IN_SUPPORTED, useAuth } from "../../auth/AuthContext";
 import { ScreenContainer } from "../../ui/ScreenContainer";
 import { LogoMark } from "../../ui/Logo";
 import { TextField } from "../../ui/TextField";
@@ -11,8 +11,6 @@ import { Button } from "../../ui/Button";
 import { Divider } from "../../ui/Divider";
 import { GoogleIcon } from "../../ui/brand-icons/GoogleIcon";
 import { AppleIcon } from "../../ui/brand-icons/AppleIcon";
-import { GoogleAuthSheet } from "./GoogleAuthSheet";
-import { AppleAuthSheet } from "./AppleAuthSheet";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "SignIn">;
 
@@ -26,9 +24,6 @@ export function SignInScreen({ navigation }: Props) {
   const [forgotOpen, setForgotOpen] = useState(false);
   const [resetEmail, setResetEmail] = useState("");
   const [resetSent, setResetSent] = useState(false);
-
-  const [googleOpen, setGoogleOpen] = useState(false);
-  const [appleOpen, setAppleOpen] = useState(false);
   const [socialLoading, setSocialLoading] = useState<"google" | "apple" | null>(null);
 
   const canSubmit = email.trim().length > 0 && password.length > 0;
@@ -54,23 +49,13 @@ export function SignInScreen({ navigation }: Props) {
     }
   };
 
-  // AUTH_SOCIAL_REAL: the provider's own native UI (Google account picker,
-  // Apple Face ID sheet) replaces our mocked GoogleAuthSheet/AppleAuthSheet.
   const handleGooglePress = () => {
-    if (!AUTH_SOCIAL_REAL || !GOOGLE_SIGN_IN_SUPPORTED) {
-      setGoogleOpen(true);
-      return;
-    }
     setError("");
     setSocialLoading("google");
     handleSocialSuccess(signInWithGoogle).finally(() => setSocialLoading(null));
   };
 
   const handleApplePress = () => {
-    if (!AUTH_SOCIAL_REAL) {
-      setAppleOpen(true);
-      return;
-    }
     setError("");
     setSocialLoading("apple");
     handleSocialSuccess(signInWithApple).finally(() => setSocialLoading(null));
@@ -183,17 +168,6 @@ export function SignInScreen({ navigation }: Props) {
           </Pressable>
         </Pressable>
       </Modal>
-
-      <GoogleAuthSheet
-        visible={googleOpen}
-        onClose={() => setGoogleOpen(false)}
-        onSuccess={() => { setGoogleOpen(false); handleSocialSuccess(signInWithGoogle); }}
-      />
-      <AppleAuthSheet
-        visible={appleOpen}
-        onClose={() => setAppleOpen(false)}
-        onSuccess={() => { setAppleOpen(false); handleSocialSuccess(signInWithApple); }}
-      />
     </ScreenContainer>
   );
 }

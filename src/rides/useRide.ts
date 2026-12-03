@@ -6,7 +6,17 @@ import type { VehicleType } from "./api";
 
 export type Rider = { name: string; rating: number; trips: number; vehicle: string; plate: string; phone: string };
 
-export type RideStatus = "searching" | "matched" | "cancelled" | "completed";
+export type RideStatus =
+  | "searching"
+  | "matched"
+  | "arriving"
+  | "in_progress"
+  | "cancelled"
+  | "completed"
+  /** No driver was available nearby — a real outcome, not an error. */
+  | "no_drivers";
+
+export type LatLng = { lat: number; lng: number };
 
 export type Ride = {
   id: string;
@@ -18,7 +28,15 @@ export type Ride = {
   etaMin: number;
   rider: Rider | null;
   status: RideStatus;
+  /** Driver's last reported GPS position, mirrored by updateDriverLocation. */
+  riderLocation: LatLng | null;
+  riderLocationUpdatedAt?: Timestamp | null;
+  /** Pickup coordinates, when the address resolved to a place. */
+  pickupLocation: LatLng | null;
+  distanceKm?: number;
   cancellationFee?: number;
+  /** What was actually taken from the wallet; may be less than the fee. */
+  cancellationFeeCharged?: number;
   createdAt: Timestamp | null;
 };
 

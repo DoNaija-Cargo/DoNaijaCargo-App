@@ -11,3 +11,4 @@ export { placeOrder } from "./orders";
 export { initializeTopUp, verifyTopUp, paystackWebhook } from "./wallet";
 export { syncPhoneVerification } from "./phone";
 export { placesAutocomplete } from "./places";
+export { setDriverAvailability, updateDriverLocation, completeRide } from "./drivers";
