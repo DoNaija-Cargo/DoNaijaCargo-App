@@ -4,7 +4,17 @@ import { updateProfile } from "firebase/auth";
 import { db } from "../lib/firebase";
 import { useAuth } from "./AuthContext";
 
-export type UserProfile = { fullName: string; email: string; phone: string };
+export type UserProfile = {
+  fullName: string;
+  email: string;
+  phone: string;
+  /**
+   * Set only by the syncPhoneVerification function, never by the client —
+   * see firestore.rules. Absent on profiles created before verification
+   * existed, so treat undefined as "not verified".
+   */
+  phoneVerified?: boolean;
+};
 
 /** Live-reads the signed-in user's users/{uid} profile doc (written at sign-up — see createUserDocs). */
 export function useUserProfile() {
