@@ -62,6 +62,15 @@ service cloud.firestore {
       match /cart/{productId} {
         allow read, write: if isOwner(uid);
       }
+
+      // users/{uid}/pushTokens/{token} — Expo push tokens for this user's
+      // devices. The client registers and deactivates its own; delete stays
+      // closed so the backend's DeviceNotRegistered pruning (which flips
+      // active to false) remains the single way tokens retire.
+      match /pushTokens/{token} {
+        allow read, create, update: if isOwner(uid);
+        allow delete: if false;
+      }
     }
 
     // ---------------------------------------------------------------------

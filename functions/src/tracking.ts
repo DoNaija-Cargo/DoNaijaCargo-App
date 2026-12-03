@@ -1,5 +1,6 @@
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { sendPushToUser } from "./push";
 
 /** Ordered milestone stages, and the shipment.status each one maps to. */
 export const MILESTONE_STAGES = [
@@ -41,7 +42,7 @@ export async function applyNextMilestone(trackingRef: string): Promise<{ id: str
   const shipmentRef = shipmentQuery.docs[0].ref;
   const milestonesRef = shipmentRef.collection("milestones");
 
-  return db.runTransaction(async (tx) => {
+  const result = await db.runTransaction(async (tx) => {
     const [shipmentSnap, currentSnap] = await Promise.all([
       tx.get(shipmentRef),
       tx.get(milestonesRef.where("state", "==", "current").limit(1)),
@@ -72,8 +73,43 @@ export async function applyNextMilestone(trackingRef: string): Promise<{ id: str
     });
     tx.update(shipmentRef, { status: next.status });
 
-    return { id: shipmentRef.id, label: next.label, status: next.status };
+    return {
+      id: shipmentRef.id,
+      label: next.label,
+      status: next.status,
+      ownerUid: shipment.ownerUid as string | undefined,
+    };
   });
+
+  // Deliberately outside the transaction. Firestore retries a contended
+  // transaction by re-running its body, which would fire a duplicate
+  // notification for every retry. Awaited but non-throwing, so a push
+  // failure never undoes a milestone that did advance.
+  if (result.ownerUid) {
+    await sendPushToUser(result.ownerUid, {
+      title: pushTitleForStage(result.label),
+      body: `${trackingRef} — ${result.status}.`,
+      data: { type: "tracking", trackingRef, shipmentId: result.id },
+    });
+  }
+
+  return { id: result.id, label: result.label, status: result.status };
+}
+
+/** Human-facing notification title per milestone. */
+function pushTitleForStage(label: string): string {
+  switch (label) {
+    case "Arrived at Sorting Center":
+      return "Your parcel reached the sorting centre";
+    case "In Transit":
+      return "Your parcel is on its way";
+    case "Out for Delivery":
+      return "Out for delivery today";
+    case "Delivered":
+      return "Delivered";
+    default:
+      return "Shipment update";
+  }
 }
 
 // ---------------------------------------------------------------------------
