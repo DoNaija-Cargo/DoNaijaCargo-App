@@ -7,4 +7,4 @@ export { advanceTracking } from "./tracking";
 export { requestRide, cancelRide, onRideRequested } from "./rides";
 export { submitHaulage } from "./haulage";
 export { placeOrder } from "./orders";
-export { topUpWallet } from "./wallet";
+export { initializeTopUp, verifyTopUp, paystackWebhook } from "./wallet";

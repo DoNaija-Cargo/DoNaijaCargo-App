@@ -74,6 +74,22 @@ service cloud.firestore {
     }
 
     // ---------------------------------------------------------------------
+    // walletTopups/{reference} — payment attempts against a payment gateway.
+    //
+    // Entirely backend-owned. The Admin SDK bypasses these rules, so
+    // initializeTopUp/verifyTopUp/paystackWebhook write freely; a client
+    // must not, because the `credited` flag and `verifiedAmountNgn` are what
+    // stop a top-up being applied twice or for the wrong amount. A client
+    // able to write here could mint balance.
+    //
+    // Read is allowed to the owner so the app can show a payment's status.
+    // ---------------------------------------------------------------------
+    match /walletTopups/{reference} {
+      allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    // ---------------------------------------------------------------------
     // shipments/{id}
     // ---------------------------------------------------------------------
     match /shipments/{shipmentId} {
