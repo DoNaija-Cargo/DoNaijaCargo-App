@@ -3,16 +3,49 @@ import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { getApp, getApps, initializeApp, type FirebaseOptions } from "firebase/app";
 import {
+  browserLocalPersistence,
   connectAuthEmulator,
   getAuth,
   getReactNativePersistence,
+  indexedDBLocalPersistence,
   initializeAuth,
   type Auth,
 } from "firebase/auth";
 import { connectFirestoreEmulator, getFirestore, initializeFirestore, type Firestore } from "firebase/firestore";
 import { connectFunctionsEmulator, getFunctions } from "firebase/functions";
 
-const firebaseConfig = Constants.expoConfig?.extra?.firebase as FirebaseOptions | undefined;
+/**
+ * Firebase config, resolved from whichever source survives the build.
+ *
+ * On native, app.config.ts reads FIREBASE_* from the environment and embeds
+ * them in the app manifest, where Constants.expoConfig.extra reaches them.
+ * A STATIC WEB EXPORT has no manifest, so that path yields undefined and the
+ * app throws before rendering anything — a blank white page.
+ *
+ * EXPO_PUBLIC_* vars are different: Metro substitutes them into the bundle
+ * at build time, so they survive on every platform. They are the source of
+ * truth here, with the manifest kept as a fallback so existing native
+ * builds and .env files keep working unchanged.
+ *
+ * None of this leaks a secret. A Firebase web config is public by design —
+ * it identifies the project, it does not authorize anything. Access is
+ * controlled by Firestore rules and App Check, not by hiding these values.
+ */
+const manifestConfig = Constants.expoConfig?.extra?.firebase as FirebaseOptions | undefined;
+
+const envConfig: FirebaseOptions = {
+  apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
+  ...(process.env.EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID
+    ? { measurementId: process.env.EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID }
+    : {}),
+};
+
+const firebaseConfig: FirebaseOptions | undefined = envConfig.apiKey ? envConfig : manifestConfig;
 
 if (__DEV__) {
   console.log("[firebase] config loaded from Constants.expoConfig.extra.firebase:", {
@@ -25,7 +58,8 @@ if (__DEV__) {
 
 if (!firebaseConfig?.apiKey || !firebaseConfig.projectId) {
   throw new Error(
-    "Missing Firebase config. Set the FIREBASE_* env vars described in .env.example, then restart the Expo dev server."
+    "Missing Firebase config. Set the EXPO_PUBLIC_FIREBASE_* env vars described in " +
+      ".env.example, then restart the Expo dev server (or rebuild for web)."
   );
 }
 
@@ -33,11 +67,20 @@ export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
 // initializeAuth throws "auth/already-initialized" if this module re-evaluates
 // (e.g. Fast Refresh), so fall back to the existing instance when that happens.
+//
+// Persistence differs by platform. On native, sessions are kept in
+// AsyncStorage. On web, getReactNativePersistence is the wrong mechanism:
+// the browser has indexedDB, and Firebase's own browser persistence is what
+// survives a reload and keeps multiple tabs in step. Picking it explicitly
+// also stops a refresh silently signing the user out.
 let authInstance: Auth;
 try {
-  authInstance = initializeAuth(app, {
-    persistence: getReactNativePersistence(AsyncStorage),
-  });
+  authInstance = initializeAuth(
+    app,
+    Platform.OS === "web"
+      ? { persistence: [indexedDBLocalPersistence, browserLocalPersistence] }
+      : { persistence: getReactNativePersistence(AsyncStorage) },
+  );
 } catch {
   authInstance = getAuth(app);
 }

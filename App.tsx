@@ -17,14 +17,45 @@ import {
 import { AuthNavigator } from "./src/navigation/AuthNavigator";
 import { MainTabNavigator } from "./src/navigation/MainTabNavigator";
 import { AuthProvider, useAuth } from "./src/auth/AuthContext";
+import { authLinking, mainLinking } from "./src/navigation/linking";
+import { AppShell } from "./src/ui/AppShell";
 import { SettingsProvider } from "./src/settings/SettingsContext";
 
 SplashScreenModule.preventAutoHideAsync();
 
-function RootNavigator() {
+/**
+ * NavigationContainer takes the linking config for whichever tree is
+ * mounted. Remounting it on auth change (via `key`) is deliberate: the
+ * container reads `linking` once, so swapping configs without a remount
+ * would leave the browser URL being matched against the wrong tree.
+ */
+function NavigationRoot() {
   const { isAuthenticated, isInitializing } = useAuth();
   if (isInitializing) return null;
-  return isAuthenticated ? <MainTabNavigator /> : <AuthNavigator />;
+
+  // Two elements rather than one with a swapped prop: the linking config is
+  // generic over its own param list, so a single container cannot be typed
+  // for both trees. The distinct keys also force the remount described above.
+  const documentTitle = {
+    formatter: (options?: { title?: string }) =>
+      options?.title ? `${options.title} · D.O Naija Cargo` : "D.O Naija Cargo",
+  };
+
+  return isAuthenticated ? (
+    <NavigationContainer key="main" linking={mainLinking} documentTitle={documentTitle}>
+      <StatusBar style="dark" />
+      <AppShell>
+        <MainTabNavigator />
+      </AppShell>
+    </NavigationContainer>
+  ) : (
+    <NavigationContainer key="auth" linking={authLinking} documentTitle={documentTitle}>
+      <StatusBar style="dark" />
+      <AppShell>
+        <AuthNavigator />
+      </AppShell>
+    </NavigationContainer>
+  );
 }
 
 export default function App() {
@@ -52,10 +83,7 @@ export default function App() {
       <SafeAreaProvider>
         <SettingsProvider>
           <AuthProvider>
-            <NavigationContainer>
-              <StatusBar style="dark" />
-              <RootNavigator />
-            </NavigationContainer>
+            <NavigationRoot />
           </AuthProvider>
         </SettingsProvider>
       </SafeAreaProvider>

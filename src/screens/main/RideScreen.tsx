@@ -73,7 +73,7 @@ export function RideScreen({ navigation }: Props) {
   return (
     <View className="flex-1 bg-[#C8DCC5]">
       <View className="absolute inset-0 h-[420px]">
-        <MapIllustration width={393} height={420} />
+        <MapIllustration width="100%" height={420} />
       </View>
       {NEARBY_RIDERS.map((r, i) => (
         <View key={i} className="absolute" style={{ left: r.left, top: r.top }}>

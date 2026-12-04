@@ -23,7 +23,9 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single"
     },
     "plugins": [
       "expo-font",
@@ -42,6 +44,7 @@
         "projectId": "7d5e5fda-6180-471b-ba7c-bf1473ee6688"
       }
     },
-    "owner": "escrowflows-team"
+    "owner": "escrowflows-team",
+    "scheme": "donaijacargo"
   }
 }
