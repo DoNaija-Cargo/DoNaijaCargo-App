@@ -1,7 +1,21 @@
 import Svg, { Path } from "react-native-svg";
 import { View } from "react-native";
 
-export function MapIllustration({ width, height }: { width: number; height: number }) {
+/**
+ * Decorative map backdrop.
+ *
+ * width accepts "100%" so the illustration fills whatever column it sits
+ * in. The screens were drawn at 393px; on desktop the app column is wider,
+ * and a fixed 393 would leave a visible gap down one side. The SVG uses
+ * preserveAspectRatio="none", so stretching is exactly what it is built for.
+ */
+export function MapIllustration({
+  width,
+  height,
+}: {
+  width: number | `${number}%`;
+  height: number;
+}) {
   return (
     <View style={{ width, height, overflow: "hidden" }}>
       <Svg width={width} height={height} viewBox="0 0 356.69 148.673" fill="none" preserveAspectRatio="none">

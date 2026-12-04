@@ -123,19 +123,29 @@ export function SignUpScreen({ navigation }: Props) {
 
       <Button label="Create Account" onPress={handleCreateAccount} loading={loading} />
 
+      {/*
+        Hide the whole block when no provider works on this platform —
+        otherwise web shows a "Continue with Google" button that can only
+        answer "not available on this platform" when pressed. A visible
+        control that cannot work is worse than no control.
+      */}
+      {GOOGLE_SIGN_IN_SUPPORTED || APPLE_SIGN_IN_SUPPORTED ? (
+      <>
       <View className="py-6">
         <Divider label="Or continue with" />
       </View>
 
       <View className="gap-[10px]">
-        <Button
-          label="Continue with Google"
-          variant="white"
-          icon={<GoogleIcon size={20} />}
-          onPress={handleGooglePress}
-          loading={socialLoading === "google"}
-          disabled={socialLoading !== null}
-        />
+        {GOOGLE_SIGN_IN_SUPPORTED ? (
+          <Button
+            label="Continue with Google"
+            variant="white"
+            icon={<GoogleIcon size={20} />}
+            onPress={handleGooglePress}
+            loading={socialLoading === "google"}
+            disabled={socialLoading !== null}
+          />
+        ) : null}
         {APPLE_SIGN_IN_SUPPORTED ? (
           <Button
             label="Continue with Apple"
@@ -147,6 +157,8 @@ export function SignUpScreen({ navigation }: Props) {
           />
         ) : null}
       </View>
+      </>
+      ) : null}
 
       <View className="flex-row items-center justify-center gap-[6px] pt-5">
         <Text className="text-subhead font-outfit text-muted">Already have an account?</Text>

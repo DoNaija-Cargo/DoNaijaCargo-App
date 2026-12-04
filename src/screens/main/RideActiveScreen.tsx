@@ -78,7 +78,7 @@ export function RideActiveScreen({ navigation, route }: Props) {
   return (
     <View className="flex-1 bg-[#C8DCC5]">
       <View className="absolute inset-0 h-[420px]">
-        <MapIllustration width={393} height={420} />
+        <MapIllustration width="100%" height={420} />
       </View>
 
       {showRiderMarker ? (
