@@ -19,6 +19,8 @@ import { MainTabNavigator } from "./src/navigation/MainTabNavigator";
 import { AuthProvider, useAuth } from "./src/auth/AuthContext";
 import { authLinking, mainLinking } from "./src/navigation/linking";
 import { AppShell } from "./src/ui/AppShell";
+import { SetupRequiredScreen } from "./src/ui/SetupRequiredScreen";
+import { firebaseConfigValid, missingFirebaseVars } from "./src/lib/firebase";
 import { SettingsProvider } from "./src/settings/SettingsContext";
 
 SplashScreenModule.preventAutoHideAsync();
@@ -76,6 +78,18 @@ export default function App() {
 
   if (!fontsLoaded) {
     return null;
+  }
+
+  // Before the providers: AuthProvider talks to Firebase on mount, so with
+  // no config it would fail again behind this screen.
+  if (!firebaseConfigValid) {
+    return (
+      <GestureHandlerRootView style={{ flex: 1 }} onLayout={onLayout}>
+        <SafeAreaProvider>
+          <SetupRequiredScreen missing={missingFirebaseVars} />
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
+    );
   }
 
   return (

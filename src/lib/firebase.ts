@@ -56,14 +56,37 @@ if (__DEV__) {
   });
 }
 
-if (!firebaseConfig?.apiKey || !firebaseConfig.projectId) {
-  throw new Error(
-    "Missing Firebase config. Set the EXPO_PUBLIC_FIREBASE_* env vars described in " +
-      ".env.example, then restart the Expo dev server (or rebuild for web)."
-  );
-}
+/**
+ * Which required values are missing, if any.
+ *
+ * This used to `throw` here. A throw at module scope means React never
+ * mounts, so the whole app is a blank white page and the only clue is a
+ * console line most people never open — the single most confusing failure
+ * this project had. Instead we record the problem and let App.tsx render a
+ * readable setup screen.
+ */
+const REQUIRED = {
+  EXPO_PUBLIC_FIREBASE_API_KEY: firebaseConfig?.apiKey,
+  EXPO_PUBLIC_FIREBASE_PROJECT_ID: firebaseConfig?.projectId,
+  EXPO_PUBLIC_FIREBASE_APP_ID: firebaseConfig?.appId,
+} as const;
 
-export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+export const missingFirebaseVars: string[] = Object.entries(REQUIRED)
+  .filter(([, value]) => !value)
+  .map(([name]) => name);
+
+export const firebaseConfigValid = missingFirebaseVars.length === 0;
+
+/**
+ * Placeholder so initializeApp() succeeds when config is absent. Nothing
+ * calls Firebase in that state — App.tsx shows the setup screen instead —
+ * but the module graph still has to import cleanly.
+ */
+const effectiveConfig: FirebaseOptions = firebaseConfigValid
+  ? (firebaseConfig as FirebaseOptions)
+  : { apiKey: "missing", projectId: "missing", appId: "missing" };
+
+export const app = getApps().length ? getApp() : initializeApp(effectiveConfig);
 
 // initializeAuth throws "auth/already-initialized" if this module re-evaluates
 // (e.g. Fast Refresh), so fall back to the existing instance when that happens.
